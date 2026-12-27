@@ -156,6 +156,46 @@ public class SPVBlockStoreV2Test {
         store.close();
     }
 
+    @Test(timeout = 10_000)
+    public void get_afterFillingToCapacity() throws Exception {
+        // Genesis takes the first slot. After capacity - 1 more puts the stored cursor is at the end of the file.
+        final int capacity = 10;
+        Address to = Address.fromKey(UNITTEST, new ECKey());
+        SPVDirectIOBlockStore store = new SPVDirectIOBlockStore(UNITTEST, blockStoreFile, capacity, false);
+        final StoredBlock genesis = store.getChainHead();
+        StoredBlock first = null;
+        StoredBlock block = genesis;
+        for (int i = 1; i < capacity; i++) {
+            block = block.build(block.getHeader().createNextBlock(to).cloneAsHeader());
+            store.put(block);
+            store.setChainHead(block);
+            if (first == null)
+                first = block;
+        }
+        final Sha256Hash unknown = Sha256Hash.of(new byte[] { 1 });
+        assertNull(store.get(unknown));
+        store.close();
+
+        // Reopen with empty caches so that get() has to scan the file.
+        store = new SPVDirectIOBlockStore(UNITTEST, blockStoreFile, capacity, false);
+        assertNull(store.get(unknown));
+        assertEquals(first, store.get(first.getHeader().getHash()));
+        assertEquals(genesis, store.get(genesis.getHeader().getHash()));
+
+        // The next put wraps around and replaces the oldest record, which is genesis.
+        final StoredBlock next = block.build(block.getHeader().createNextBlock(to).cloneAsHeader());
+        store.put(next);
+        store.setChainHead(next);
+        store.close();
+
+        store = new SPVDirectIOBlockStore(UNITTEST, blockStoreFile, capacity, false);
+        assertEquals(next, store.getChainHead());
+        assertEquals(first, store.get(first.getHeader().getHash()));
+        assertNull(store.get(genesis.getHeader().getHash()));
+        assertNull(store.get(unknown));
+        store.close();
+    }
+
     @Test
     public void clear() throws Exception {
         SPVDirectIOBlockStore store = new SPVDirectIOBlockStore(UNITTEST, blockStoreFile);
