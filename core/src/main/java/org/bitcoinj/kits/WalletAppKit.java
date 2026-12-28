@@ -322,6 +322,7 @@ public class WalletAppKit extends AbstractIdleService {
             }
         }
         log.info("Starting up with directory = {}", directory);
+        boolean startingPeers = false;
         try {
             File chainFile = new File(directory, filePrefix + ".spvchain");
             boolean chainFileExists = chainFile.exists();
@@ -385,6 +386,7 @@ public class WalletAppKit extends AbstractIdleService {
             vSystem.addWallet(vWallet);
             onSetupCompleted();
 
+            startingPeers = true;
             if (blockingStartup) {
                 vPeerGroup.start();
                 // Make sure we shut down cleanly.
@@ -411,8 +413,19 @@ public class WalletAppKit extends AbstractIdleService {
                     }
                 }, MoreExecutors.directExecutor());
             }
-        } catch (BlockStoreException e) {
-            throw new IOException(e);
+        } catch (Exception e) {
+            // A failed service never runs shutDown(). Until peer startup, only the kit owns the store.
+            if (!startingPeers && vStore != null) {
+                try {
+                    vStore.close();
+                } catch (Exception closeFailure) {
+                    e.addSuppressed(closeFailure);
+                }
+                vStore = null;
+            }
+            if (e instanceof BlockStoreException)
+                throw new IOException(e);
+            throw e;
         }
     }
 
