@@ -307,8 +307,12 @@ public class SPVDirectIOBlockStore implements BlockStore {
         if (buffer.limit() < 8) {
             throw new IllegalStateException("Buffer does not contain enough data to read ring cursor.");
         }
-        int cursor = buffer.getInt(4);
+        return normalizeRingCursor(buffer.getInt(4), fileLength);
+    }
+
+    static int normalizeRingCursor(int cursor, int fileLength) {
         checkState(cursor >= FILE_PROLOGUE_BYTES && cursor <= fileLength, "cursor out of range: " + cursor);
+        checkState((cursor - FILE_PROLOGUE_BYTES) % RECORD_SIZE == 0, "misaligned cursor: " + cursor);
         return cursor < fileLength ? cursor : FILE_PROLOGUE_BYTES;
     }
 

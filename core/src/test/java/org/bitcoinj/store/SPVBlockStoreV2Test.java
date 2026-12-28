@@ -39,6 +39,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class SPVBlockStoreV2Test {
@@ -56,6 +57,17 @@ public class SPVBlockStoreV2Test {
         blockStoreFile = File.createTempFile("SPVBlockStoreV2", null);
         blockStoreFile.delete();
         blockStoreFile.deleteOnExit();
+    }
+
+    @Test
+    public void ringCursorMustBeOnARecordBoundary() {
+        int start = SPVDirectIOBlockStore.FILE_PROLOGUE_BYTES;
+        int end = SPVDirectIOBlockStore.getFileSize(2);
+        int next = start + SPVDirectIOBlockStore.RECORD_SIZE;
+        assertEquals(start, SPVDirectIOBlockStore.normalizeRingCursor(start, end));
+        assertEquals(next, SPVDirectIOBlockStore.normalizeRingCursor(next, end));
+        assertEquals(start, SPVDirectIOBlockStore.normalizeRingCursor(end, end));
+        assertThrows(IllegalStateException.class, () -> SPVDirectIOBlockStore.normalizeRingCursor(start + 1, end));
     }
 
     @Test

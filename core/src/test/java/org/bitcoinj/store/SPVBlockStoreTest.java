@@ -20,6 +20,7 @@ package org.bitcoinj.store;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 
 import java.io.File;
 import java.math.BigInteger;
@@ -57,6 +58,17 @@ public class SPVBlockStoreTest {
         blockStoreFile = File.createTempFile("spvblockstore", null);
         blockStoreFile.delete();
         blockStoreFile.deleteOnExit();
+    }
+
+    @Test
+    public void ringCursorMustBeOnARecordBoundary() {
+        int start = SPVBlockStore.FILE_PROLOGUE_BYTES;
+        int end = SPVBlockStore.getFileSize(2);
+        int next = start + SPVBlockStore.RECORD_SIZE;
+        assertEquals(start, SPVBlockStore.normalizeRingCursor(start, end));
+        assertEquals(next, SPVBlockStore.normalizeRingCursor(next, end));
+        assertEquals(start, SPVBlockStore.normalizeRingCursor(end, end));
+        assertThrows(IllegalStateException.class, () -> SPVBlockStore.normalizeRingCursor(start + 1, end));
     }
 
     @Test
